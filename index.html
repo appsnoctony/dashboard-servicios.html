@@ -5,98 +5,113 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ruta de Servicios Críticos — Panel de análisis</title>
 <link rel="manifest" href="./manifest.json">
-<meta name="theme-color" content="#000000">
+<meta name="theme-color" content="#232D33">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dashboard">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
 :root{
-  --paper:#E9EAE5;
+  --canvas:#F3F2F1;        /* fondo tipo Power BI */
   --surface:#FFFFFF;
   --ink:#15191C;
   --slate:#3D4A52;
   --slate-deep:#232D33;
-  --line:#D2D5CE;
+  --line:#E1E4E8;
   --muted:#6B7680;
   --signal:#C8102E;
   --verde:#2F6B4F;
   --ambar:#C48A16;
   --azul:#2B5F8C;
-  --violeta:#6B4E7D;
   --teal:#1F7A78;
-  --radius:3px;
+  --radius:4px;
+  --shadow:0 1px 3px rgba(21,25,28,.08);
 }
 *{box-sizing:border-box}
 html,body{margin:0;padding:0}
 body{
-  background:var(--paper);
+  background:var(--canvas);
   color:var(--ink);
-  font-family:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;
-  font-size:14px;
-  line-height:1.45;
+  font-family:'Segoe UI',system-ui,-apple-system,'Archivo',sans-serif;
+  font-size:13px;
+  line-height:1.4;
   font-variant-numeric:tabular-nums;
 }
 button,input,select{font-family:inherit;font-size:inherit}
 :focus-visible{outline:2px solid var(--azul);outline-offset:2px}
 
+/* ---------- barra superior ---------- */
+.topbar{
+  position:sticky;top:0;z-index:100;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;
+  background:var(--slate-deep);color:#fff;
+  padding:10px 20px;
+  box-shadow:0 1px 4px rgba(21,25,28,.3);
+}
+.topbar .brand h1{font-size:15px;font-weight:700;margin:0;letter-spacing:-.01em}
+.topbar .brand p{margin:1px 0 0;font-size:11px;color:#A9B5BC}
+.topbar .chip-reset{
+  display:none;padding:6px 14px;background:rgba(255,255,255,.14);
+  border:1px solid rgba(255,255,255,.28);border-radius:4px;
+  color:#fff;cursor:pointer;font-size:12px;font-weight:500;
+}
+.topbar .chip-reset:hover{background:rgba(255,255,255,.24)}
+
 /* ---------- layout ---------- */
-.shell{display:grid;grid-template-columns:268px minmax(0,1fr);min-height:100vh}
+.shell{display:flex;align-items:flex-start}
 .rail{
   background:var(--surface);
   border-right:1px solid var(--line);
-  padding:20px 18px 40px;
-  position:sticky;top:0;height:100vh;overflow-y:auto;
+  width:260px;flex:0 0 260px;
+  padding:14px 14px 40px;
+  position:sticky;top:52px;height:calc(100vh - 52px);overflow-y:auto;
 }
-.main{padding:22px 26px 60px;min-width:0}
+.main{flex:1;min-width:0;padding:14px 18px 50px}
 
 @media (max-width:900px){
-  .shell{grid-template-columns:1fr}
-  .rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}
-  .main{padding:18px 16px 48px}
+  .shell{flex-direction:column}
+  .rail{position:static;width:auto;flex:auto;height:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .main{padding:12px 12px 40px}
 }
 
-/* ---------- rail ---------- */
-.brand{margin-bottom:22px}
-.brand h1{font-size:16px;font-weight:700;margin:0;letter-spacing:-0.01em}
-.brand p{margin:3px 0 0;font-size:12px;color:var(--muted)}
-
-.src{border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:22px}
-.src h2{font-size:12px;font-weight:600;margin:0 0 9px;color:var(--slate)}
+/* ---------- panel de filtros ---------- */
+.rail-title{
+  font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+  color:var(--muted);margin:0 0 12px;padding-bottom:8px;border-bottom:1px solid var(--line);
+}
+.src{border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px;margin-bottom:16px;background:var(--surface)}
+.src h2{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;margin:0 0 9px;color:var(--slate)}
 .btn{
-  display:block;width:100%;padding:8px 10px;margin-bottom:7px;
+  display:block;width:100%;padding:8px 10px;margin-bottom:6px;
   background:var(--slate-deep);color:#fff;border:0;border-radius:var(--radius);
   cursor:pointer;font-weight:500;text-align:left;
 }
 .btn:hover{background:var(--slate)}
 .btn:disabled{opacity:.55;cursor:default}
-.btn.ghost{background:transparent;color:var(--slate);border:1px solid var(--line)}
-.btn.ghost:hover{background:var(--paper)}
+.btn.ghost{background:var(--surface);color:var(--slate);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--canvas)}
 .btn.secondary{background:var(--azul)}
 .btn.secondary:hover{background:#244d70}
-.status{font-size:12px;color:var(--muted);margin:8px 0 0;line-height:1.35}
+.status{font-size:11.5px;color:var(--muted);margin:8px 0 0;line-height:1.35}
 .status.err{color:var(--signal)}
 .status.ok{color:var(--verde)}
 
-.fgroup{margin-bottom:14px}
-.fgroup > label{display:block;font-size:12px;font-weight:600;color:var(--slate);margin-bottom:5px}
+.fgroup{margin-bottom:12px}
+.fgroup > label{display:block;font-size:11px;font-weight:600;color:var(--slate);margin-bottom:4px}
 .picker{position:relative}
 .picker-btn{
-  width:100%;text-align:left;padding:7px 9px;background:var(--surface);
+  width:100%;text-align:left;padding:6px 9px;background:var(--surface);
   border:1px solid var(--line);border-radius:var(--radius);cursor:pointer;
   display:flex;justify-content:space-between;gap:8px;align-items:center;
 }
 .picker-btn span.val{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
 .picker-btn span.val.all{color:var(--muted)}
-.picker-btn i{font-style:normal;color:var(--muted);font-size:11px}
+.picker-btn i{font-style:normal;color:var(--muted);font-size:10px}
 .pop{
   display:none;position:absolute;z-index:40;top:calc(100% + 3px);left:0;right:0;
   background:var(--surface);border:1px solid var(--slate);border-radius:var(--radius);
-  box-shadow:0 8px 20px rgba(21,25,28,.14);padding:8px;max-height:280px;overflow:auto;
+  box-shadow:0 8px 20px rgba(21,25,28,.18);padding:8px;max-height:280px;overflow:auto;
 }
 .pop.open{display:block}
 .pop input[type=search]{
@@ -105,68 +120,50 @@ button,input,select{font-family:inherit;font-size:inherit}
 }
 .pop .acts{display:flex;gap:6px;margin-bottom:7px}
 .pop .acts button{
-  flex:1;padding:4px;font-size:12px;background:var(--paper);border:1px solid var(--line);
+  flex:1;padding:4px;font-size:12px;background:var(--canvas);border:1px solid var(--line);
   border-radius:var(--radius);cursor:pointer;color:var(--slate)
 }
 .opt{display:flex;align-items:center;gap:7px;padding:4px 3px;cursor:pointer;border-radius:2px}
-.opt:hover{background:var(--paper)}
+.opt:hover{background:var(--canvas)}
 .opt input{margin:0;accent-color:var(--slate-deep)}
-.opt span.n{margin-left:auto;color:var(--muted);font-size:12px}
+.opt span.n{margin-left:auto;color:var(--muted);font-size:11px}
 .dates{display:flex;gap:6px}
 .dates input{flex:1;min-width:0;padding:6px 7px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
 
-/* ---------- kpis ---------- */
-.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
-.head h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-0.015em}
-.head p{margin:2px 0 0;color:var(--muted);font-size:13px}
+/* ---------- encabezado del lienzo ---------- */
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.head h2{margin:0;font-size:18px;font-weight:700;letter-spacing:-.015em}
+.head p{margin:2px 0 0;color:var(--muted);font-size:12px}
 
-.chip-reset{
-  display:none;padding:6px 12px;background:var(--surface);
-  border:1px solid var(--line);border-radius:var(--radius);
-  color:var(--slate);cursor:pointer;font-size:12px;
-}
-.chip-reset:hover{background:var(--paper)}
-
-.kpis-wrap{position:relative;margin-bottom:18px}
+/* ---------- mosaicos de KPI ---------- */
 .kpis{
-  display:flex;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:var(--radius);
-  overflow-x:auto;overflow-y:hidden;scrollbar-width:none;cursor:grab;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px;margin-bottom:14px;
 }
-.kpis::-webkit-scrollbar{display:none}
-.kpis.grabbing{cursor:grabbing;scroll-snap-type:none}
-.kpi{background:var(--surface);padding:12px 16px;flex:0 0 auto;min-width:150px;user-select:none}
-.kpi b{display:block;font-size:26px;font-weight:700;letter-spacing:-0.02em;line-height:1.1}
-.kpi small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
-.kfade{position:absolute;top:0;bottom:0;width:32px;pointer-events:none;z-index:2}
-.kfade.l{left:0;background:linear-gradient(90deg,var(--paper),rgba(233,234,229,0))}
-.kfade.r{right:0;background:linear-gradient(270deg,var(--paper),rgba(233,234,229,0))}
-.knav{
-  position:absolute;top:50%;transform:translateY(-50%);z-index:3;
-  width:26px;height:26px;border-radius:50%;border:1px solid var(--line);background:var(--surface);
-  color:var(--slate);cursor:pointer;display:flex;align-items:center;justify-content:center;line-height:1;
-  box-shadow:0 2px 6px rgba(21,25,28,.12);
+.kpi{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:12px 14px;min-width:0;
 }
-.knav:hover{background:var(--paper)}
-.knav.l{left:-11px}
-.knav.r{right:-11px}
+.kpi b{display:block;font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.1;color:var(--slate-deep)}
+.kpi small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
 
-/* ---------- panels ---------- */
-.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:14px;align-items:start}
+/* ---------- paneles ---------- */
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:12px;align-items:start}
 .panel{
   grid-column:span 6;background:var(--surface);border:1px solid var(--line);
-  border-radius:var(--radius);padding:14px 16px 16px;min-width:0;
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 14px 14px;min-width:0;
 }
 .panel.wide{grid-column:span 12}
 .panel.third{grid-column:span 4}
 @media (max-width:1100px){.panel,.panel.third{grid-column:span 12}}
-.panel h3{margin:0;font-size:14px;font-weight:600}
-.panel p.sub{margin:2px 0 12px;font-size:12px;color:var(--muted)}
+.panel h3{
+  margin:0;font-size:13px;font-weight:700;
+  padding-bottom:8px;border-bottom:1px solid var(--line);margin-bottom:6px;
+}
+.panel p.sub{margin:0 0 10px;font-size:11.5px;color:var(--muted)}
 .panel .cwrap{position:relative;height:280px}
-.panel.tall .cwrap{height:360px}
+.panel.tall .cwrap{height:340px}
 
-.hero{background:var(--slate-deep);border-color:var(--slate-deep);color:#F3F5F4}
-.hero h3{color:#fff}
-.hero p.sub{color:#A9B5BC}
+.hero{border-left:3px solid var(--slate-deep)}
 
 /* botón desplegar/colapsar barras extra */
 .chart-more{
@@ -174,14 +171,14 @@ button,input,select{font-family:inherit;font-size:inherit}
   background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
   color:var(--slate);cursor:pointer;font-size:12px;font-weight:500;
 }
-.chart-more:hover{background:var(--paper)}
+.chart-more:hover{background:var(--canvas)}
 
 /* ---------- quality bars ---------- */
 .qual{list-style:none;margin:0;padding:0}
 .qual li{margin-bottom:11px}
-.qual .row{display:flex;justify-content:space-between;font-size:13px;margin-bottom:3px}
+.qual .row{display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px}
 .qual .row em{font-style:normal;color:var(--muted)}
-.bar{height:6px;background:var(--paper);border-radius:2px;overflow:hidden}
+.bar{height:6px;background:var(--canvas);border-radius:2px;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--slate)}
 .bar i.low{background:var(--signal)}
 .bar i.mid{background:var(--ambar)}
@@ -190,7 +187,7 @@ button,input,select{font-family:inherit;font-size:inherit}
 /* ---------- tablas ---------- */
 .table-wrap{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
 .table-wrap.compact{max-height:220px}
-table.detail{width:100%;border-collapse:collapse;font-size:12.5px}
+table.detail{width:100%;border-collapse:collapse;font-size:12px}
 table.detail th{
   position:sticky;top:0;z-index:1;background:var(--slate-deep);color:#fff;
   text-align:left;padding:7px 9px;font-weight:600;white-space:nowrap;
@@ -198,7 +195,7 @@ table.detail th{
 table.detail td{padding:6px 9px;border-top:1px solid var(--line);vertical-align:top}
 table.detail td.desc{min-width:240px;max-width:420px}
 table.detail td.coment{min-width:200px;max-width:360px}
-table.detail tbody tr:hover{background:var(--paper)}
+table.detail tbody tr:hover{background:var(--canvas)}
 .tag{display:inline-block;padding:1px 8px;border-radius:10px;font-size:11px;font-weight:600;white-space:nowrap}
 .tag.ok{background:rgba(47,107,79,.14);color:var(--verde)}
 .tag.warn{background:rgba(196,138,22,.16);color:var(--ambar)}
@@ -209,18 +206,23 @@ table.detail tbody tr:hover{background:var(--paper)}
 .empty{padding:50px 20px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:var(--radius);background:var(--surface)}
 .empty strong{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
 .hidden{display:none !important}
-.note{font-size:12px;color:var(--muted);margin-top:10px}
+.note{font-size:11.5px;color:var(--muted);margin-top:10px}
 #drop.drag{outline:2px dashed var(--azul);outline-offset:4px}
 </style>
 </head>
 <body id="drop">
 
+<div class="topbar">
+  <div class="brand">
+    <h1>Ruta de Servicios Críticos</h1>
+    <p>Panel de tendencias y comparativas · datos de SharePoint en tiempo real</p>
+  </div>
+  <button class="chip-reset" id="btnSeriesReset" type="button">Restablecer series ocultas</button>
+</div>
+
 <div class="shell">
   <aside class="rail">
-    <div class="brand">
-      <h1>Ruta de Servicios Críticos</h1>
-      <p>Panel de tendencias y comparativas</p>
-    </div>
+    <p class="rail-title">Filtros</p>
 
     <div class="src">
       <h2>Origen de datos</h2>
@@ -229,7 +231,7 @@ table.detail tbody tr:hover{background:var(--paper)}
       <button class="btn ghost" id="btnLocal">Abrir archivo local</button>
       <input type="file" id="fileInput" accept=".xlsx,.xlsm" class="hidden">
       <p class="status" id="status">Sin datos cargados. También puede arrastrar el archivo a esta ventana.</p>
-      <p class="note" id="autoNote" style="margin-top:8px">Actualización automática cada 15 min mientras esta pestaña esté abierta. Los servicios se cuentan por "ID servicio": filas con el mismo ID son un solo trabajo.</p>
+      <p class="note" id="autoNote" style="margin-top:8px">Actualización automática cada 15 min. Los servicios se cuentan por "ID servicio": filas con el mismo ID son un solo trabajo.</p>
     </div>
 
     <div id="filters"></div>
@@ -251,7 +253,6 @@ table.detail tbody tr:hover{background:var(--paper)}
         <h2 id="title">Sin datos</h2>
         <p id="subtitle">Cargue el libro para ver tendencias y comparativas.</p>
       </div>
-      <button class="chip-reset" id="btnSeriesReset" type="button">Restablecer series ocultas</button>
     </div>
 
     <div id="empty" class="empty">
@@ -260,13 +261,7 @@ table.detail tbody tr:hover{background:var(--paper)}
     </div>
 
     <div id="board" class="hidden">
-      <div class="kpis-wrap">
-        <button class="knav l" id="kpiPrev" aria-label="Retroceder KPIs" type="button">‹</button>
-        <div class="kpis" id="kpis" tabindex="0" aria-label="Indicadores clave, desplazable"></div>
-        <button class="knav r" id="kpiNext" aria-label="Avanzar KPIs" type="button">›</button>
-        <div class="kfade l"></div>
-        <div class="kfade r"></div>
-      </div>
+      <div class="kpis" id="kpis" aria-label="Indicadores clave"></div>
 
       <div class="grid">
         <!-- Volumen mensual (arriba) -->
@@ -1015,7 +1010,7 @@ if (resetBtnEl){
 /* =====================================================================
    6. GRÁFICAS
    ===================================================================== */
-Chart.defaults.font.family = "'Archivo',system-ui,sans-serif";
+Chart.defaults.font.family = "'Segoe UI',system-ui,sans-serif";
 Chart.defaults.font.size = 12;
 Chart.defaults.animation.duration = 260;
 
@@ -1309,71 +1304,7 @@ function renderKpis(rows){
     [prom !== null ? prom.toFixed(1) + " h" : "—", "Duración promedio"]
   ];
 
-  const cardsHtml = items.map(([v,l]) => `<div class="kpi"><b>${v}</b><small>${l}</small></div>`).join("");
-  $("kpis").innerHTML = cardsHtml + cardsHtml;
-  initKpiMarquee();
-}
-
-let kpiPaused = false, kpiResumeTimer = null, kpiHalfWidth = 0;
-
-function kpiPauseFor(ms){
-  kpiPaused = true;
-  clearTimeout(kpiResumeTimer);
-  kpiResumeTimer = setTimeout(() => { kpiPaused = false; }, ms);
-}
-
-function initKpiMarquee(){
-  const el = $("kpis");
-  requestAnimationFrame(() => { kpiHalfWidth = el.scrollWidth / 2; });
-
-  if (el._marqueeWired) return;
-  el._marqueeWired = true;
-
-  el.addEventListener("mouseenter", () => { kpiPaused = true; clearTimeout(kpiResumeTimer); });
-  el.addEventListener("mouseleave", () => { if (!el._dragging) kpiPaused = false; });
-  el.addEventListener("focusin", () => { kpiPaused = true; clearTimeout(kpiResumeTimer); });
-  el.addEventListener("focusout", () => kpiPauseFor(1500));
-
-  el.addEventListener("wheel", e => {
-    const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
-    el.scrollLeft += delta;
-    e.preventDefault();
-    kpiPauseFor(2200);
-  }, { passive:false });
-
-  el.addEventListener("pointerdown", e => {
-    el._dragging = true; el.classList.add("grabbing");
-    el._startX = e.clientX; el._startScroll = el.scrollLeft;
-    el.setPointerCapture(e.pointerId);
-    kpiPaused = true; clearTimeout(kpiResumeTimer);
-  });
-  el.addEventListener("pointermove", e => {
-    if (!el._dragging) return;
-    el.scrollLeft = el._startScroll - (e.clientX - el._startX);
-  });
-  const endDrag = () => {
-    if (!el._dragging) return;
-    el._dragging = false; el.classList.remove("grabbing");
-    kpiPauseFor(2200);
-  };
-  el.addEventListener("pointerup", endDrag);
-  el.addEventListener("pointercancel", endDrag);
-
-  el.addEventListener("keydown", e => {
-    if (e.key === "ArrowRight"){ el.scrollLeft += 150; kpiPauseFor(2200); }
-    if (e.key === "ArrowLeft"){ el.scrollLeft -= 150; kpiPauseFor(2200); }
-  });
-
-  $("kpiPrev").addEventListener("click", () => { el.scrollLeft -= 220; kpiPauseFor(2200); });
-  $("kpiNext").addEventListener("click", () => { el.scrollLeft += 220; kpiPauseFor(2200); });
-
-  (function tick(){
-    if (!kpiPaused && el.isConnected){
-      el.scrollLeft += 0.45;
-      if (kpiHalfWidth && el.scrollLeft >= kpiHalfWidth) el.scrollLeft -= kpiHalfWidth;
-    }
-    requestAnimationFrame(tick);
-  })();
+  $("kpis").innerHTML = items.map(([v,l]) => `<div class="kpi"><b>${v}</b><small>${l}</small></div>`).join("");
 }
 
 function renderQuality(rows){
