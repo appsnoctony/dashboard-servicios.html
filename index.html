@@ -353,6 +353,23 @@ body,.rail,.panel,.kpi,.table-wrap,.pop,.picker-btn,.btn,.tab,.theme-toggle,.fco
   background:var(--surface);color:var(--ink);font-family:'JetBrains Mono',monospace;font-size:11px;
 }
 .dates input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+/* búsqueda por texto libre */
+.searchbox{position:relative}
+.searchbox input{
+  width:100%;padding:7.5px 26px 7.5px 10px;border:1px solid var(--line-2);border-radius:8px;
+  background:var(--surface);color:var(--ink);font-size:12.5px;
+}
+.searchbox input::placeholder{color:var(--muted)}
+.searchbox input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.searchbox input::-webkit-search-cancel-button{display:none}
+.searchbox .sclear{
+  position:absolute;right:5px;top:50%;transform:translateY(-50%);
+  width:18px;height:18px;border:none;border-radius:50%;cursor:pointer;
+  background:var(--line-2);color:var(--ink-2);font-size:12px;line-height:1;
+  display:flex;align-items:center;justify-content:center;padding:0;
+}
+.searchbox .sclear:hover{background:var(--accent-soft);color:var(--accent)}
+.searchbox .sclear[hidden]{display:none}   /* el hidden debe ganar al display:flex */
 
 /* ---------- modo colapsado / overlay ---------- */
 .rail-mini{display:none;flex-direction:column;align-items:center;gap:8px;padding:14px 10px}
@@ -619,6 +636,16 @@ table.detail tbody tr:hover{background:var(--accent-soft)}
         <input type="file" id="fileInput" accept=".xlsx,.xlsm" class="hidden">
         <p class="status" id="status">Sin datos cargados. También puede arrastrar el archivo a esta ventana.</p>
         <p class="note" id="autoNote" style="margin-top:8px">Actualización automática cada 15 min mientras esta pestaña esté abierta. Los servicios se cuentan por "ID servicio": filas con el mismo ID son un solo trabajo.</p>
+      </div>
+
+      <div class="fgroup">
+        <label for="txtSearch">Buscar</label>
+        <div class="searchbox">
+          <input type="search" id="txtSearch" autocomplete="off"
+                 placeholder="OT, ID, cliente, técnico, dirección…"
+                 aria-label="Buscar por texto en todos los campos">
+          <button type="button" id="btnSearchClear" class="sclear" title="Limpiar búsqueda" aria-label="Limpiar búsqueda" hidden>×</button>
+        </div>
       </div>
 
       <div id="filters"></div>
@@ -1438,12 +1465,43 @@ function wirePicker(picker, def){
 
 document.addEventListener("click", () => document.querySelectorAll(".pop.open").forEach(p => p.classList.remove("open")));
 
+/* NUEVO: caja "Buscar" — filtra en vivo en ambas pestañas (y KPIs y tablas) */
+const searchInput = $("txtSearch");
+const searchClear = $("btnSearchClear");
+let searchTimer = null;
+
+function applySearch(){
+  textQuery = searchInput.value;
+  if (searchClear) searchClear.hidden = !textQuery;
+  render();
+}
+
+searchInput.addEventListener("input", () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(applySearch, 140);   // pequeño descanso para libros grandes
+});
+if (searchClear) searchClear.addEventListener("click", () => {
+  searchInput.value = "";
+  applySearch();
+  searchInput.focus();
+});
+searchInput.addEventListener("keydown", e => {
+  // Esc primero borra el texto; con la caja vacía, cierra el panel lateral flotante
+  if (e.key === "Escape" && searchInput.value){
+    e.stopPropagation();
+    searchInput.value = "";
+    applySearch();
+  }
+});
+
  $("dFrom").addEventListener("change", e => { dateFrom = e.target.value ? new Date(e.target.value + "T00:00:00Z") : null; render(); });
  $("dTo").addEventListener("change",   e => { dateTo   = e.target.value ? new Date(e.target.value + "T23:59:59Z") : null; render(); });
 
  $("btnReset").addEventListener("click", () => {
   Object.values(FILTERS).forEach(s => s.clear());
   dateFrom = dateTo = null;
+  textQuery = ""; $("txtSearch").value = "";
+  if ($("btnSearchClear")) $("btnSearchClear").hidden = true;
   $("dFrom").value = $("dTo").value = "";
   document.querySelectorAll(".picker input[type=checkbox]").forEach(cb => cb.checked = false);
   document.querySelectorAll(".picker").forEach(p => p._sync && p._sync());
@@ -1452,11 +1510,41 @@ document.addEventListener("click", () => document.querySelectorAll(".pop.open").
   render();
 });
 
+/* NUEVO: búsqueda por texto libre ("Buscar").
+   Coincide con lo que el usuario escriba contra los campos clave de cada
+   fila: OT, ID servicio, cliente, dirección, técnico, placa, estado,
+   informe, tipo, categoría, departamento, zona, descripción, comentarios,
+   equipos, horas y fecha. Sin acentos ni mayúsculas y admitiendo varios
+   términos: "jose san" encuentra "José" en "San José". */
+let textQuery = "";
+
+function rowHaystack(r){
+  if (r._search) return r._search;
+  const raw = r._raw || {};
+  const parts = [
+    r.ot, r.idServ, r.placa, r.estado, r.informe,
+    raw.cliente, raw.dir, raw.tipo, raw.categoria, raw.depto, raw.tecnico,
+    raw.zona, raw.desc, raw.coment, raw.informe, raw.ot, raw.idserv,
+    raw.equipos, raw.durEst, raw.inicio, raw.cierre
+  ];
+  if (r.fecha) parts.push(r.fecha.toISOString().slice(0,10));
+  if (r.mes) parts.push(monthLabel(r.mes));
+  r._search = deacc(parts.filter(p => p !== null && p !== undefined && p !== "")
+                      .join(" ")).toLowerCase();
+  return r._search;
+}
+
 function filtered(){
+  const q = deacc(textQuery).toLowerCase().replace(/\s+/g, " ").trim();
+  const terms = q ? q.split(" ") : null;
   return RAW.filter(r => {
     for (const def of FILTER_DEFS){
       const sel = FILTERS[def.key];
       if (sel && sel.size && !sel.has(def.get(r))) return false;
+    }
+    if (terms){
+      const hay = rowHaystack(r);
+      for (const t of terms) if (!hay.includes(t)) return false;
     }
     if (dateFrom || dateTo){
       if (r.fecha){
@@ -2694,6 +2782,7 @@ drop.addEventListener("drop", e => { const f = e.dataTransfer.files[0]; if (f) r
     let n = 0;
     for (const k in FILTERS) if (FILTERS[k] && FILTERS[k].size) n += FILTERS[k].size;
     if (dateFrom || dateTo) n++;
+    try { if (typeof textQuery !== "undefined" && String(textQuery).trim()) n++; } catch(e){}
     for (const k in SERIES_VIS) if (SERIES_VIS[k] && SERIES_VIS[k].size) n++;
     return n;
   }
