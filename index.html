@@ -792,6 +792,14 @@ table.detail tbody tr:hover{background:var(--accent-soft)}
           <div class="cwrap"><canvas id="cEstado"></canvas></div>
         </section>
 
+        <!-- 11b. Estado de informes (columna "Informe") -->
+        <section class="panel wide">
+          <h3>Estado de informes</h3>
+          <p class="sub">Servicios según el valor de la columna "Informe": Entregado (verde), Pendiente (ámbar) y N/A (gris). Haga clic en un segmento para ver únicamente ese estado en todo el tablero; clic de nuevo lo libera. La leyenda oculta o muestra cada categoría y el ítem oculto queda tachado.</p>
+          <div class="cwrap"><canvas id="cInforme"></canvas></div>
+          <p class="note" id="informeNote"></p>
+        </section>
+
         <div class="sect"><h4>Registros y calidad del dato</h4><span>qué tan completo viene el Excel y dónde se concentran los faltantes</span></div>
 
         <!-- 12-14. OT, dona de estado y completitud -->
@@ -1600,15 +1608,16 @@ function orderedList(universe, order){
      todo el tablero queda solo con ese valor (clic de nuevo lo libera).
    - Leyendas = OCULTAR/MOSTRAR: quita o devuelve valores individuales.
    Nuevas dimensiones: "ot" (clic en la gráfica de equipos por OT y en
-   tiempo superado por OT), "cumplCat" (dentro/excedido) y "cumplBucket"
-   (rangos del % de cumplimiento) para la pestaña de tiempos.
+   tiempo superado por OT), "cumplCat" (dentro/excedido), "cumplBucket"
+   (rangos del % de cumplimiento) e "informeCat" (estado de informes).
    ===================================================================== */
 const SERIES_DIM = {
   sem:"sem",
   tipo:"tipo", estado:"estado", depto:"depto",
   cliente:"cliente", tecnico:"tecnico", categoria:"categoria",
   desc:"desc", zona:"zona", otCat:"otCat",
-  ot:"ot", cumplCat:"cumplCat", cumplBucket:"cumplBucket"
+  ot:"ot", cumplCat:"cumplCat", cumplBucket:"cumplBucket",
+  informeCat:"informeCat"
 };
 
 const SERIES_VIS = {
@@ -1616,7 +1625,7 @@ const SERIES_VIS = {
   tipo:null, estado:null, depto:null,
   cliente:null, tecnico:null, categoria:null,
   desc:null, zona:null, otCat:null,
-  ot:null, cumplCat:null, cumplBucket:null
+  ot:null, cumplCat:null, cumplBucket:null, informeCat:null
 };
 
 let UNIVERSE = {
@@ -1624,7 +1633,7 @@ let UNIVERSE = {
   tipo:new Set(), estado:new Set(), depto:new Set(),
   cliente:new Set(), tecnico:new Set(), categoria:new Set(),
   desc:new Set(), zona:new Set(), otCat:new Set(),
-  ot:new Set(), cumplCat:new Set(), cumplBucket:new Set()
+  ot:new Set(), cumplCat:new Set(), cumplBucket:new Set(), informeCat:new Set()
 };
 
 function applySeriesFilters(rows){
@@ -1785,6 +1794,51 @@ function chartEstado(universe, rows){
     options:{ maintainAspectRatio:false,
       plugins:{ legend:{ onClick: seriesLegendClick("estado"), labels:{ boxWidth:12, boxHeight:12 } } },
       scales: baseScales(false, true, "Mes", "Servicios") } });
+}
+
+/* NUEVO: dona "Estado de informes" (columna "Informe") — vista general,
+   debajo de "Estado de trabajos por mes". Tres estados fijos según la
+   columna del libro: Entregado (verde), Pendiente (ámbar) y N/A (gris),
+   la misma convención de color que usan las etiquetas de Informe de la
+   tabla de detalle. Mismo patrón de interacción que las donas de estado y
+   OT: clic en un segmento aisla esa categoría (informeCat) en todo el
+   tablero, clic de nuevo lo libera; la leyenda oculta/muestra con el ítem
+   oculto tachado (catálogo fijo: nunca desaparece). Los valores fuera del
+   catálogo (Vacío u otro texto no reconocido) no participan en la dona y
+   se anuncian en la nota. Colores según el tema (se reconstruyen al
+   cambiarlo). */
+function chartInforme(rows){
+  const cats = ["Entregado", "Pendiente", "N/A"];
+  const cmap = { "Entregado":C_VERDE, "Pendiente":C_AMBAR, "N/A":C_NA };
+  const vis  = SERIES_VIS.informeCat;
+  const data = cats.map(c => rows.filter(r => r.informeCat === c).length);
+  draw("cInforme", { type:"doughnut",
+    data:{ labels: cats,
+      datasets:[{ data,
+        backgroundColor: cats.map(c => cmap[c]),
+        borderColor: cssVar("--surface"), borderWidth:2 }] },
+    options:{ maintainAspectRatio:false, cutout:"55%",
+      onClick: isolateClick("informeCat"),
+      onHover: pointerHover,
+      plugins:{ legend:{ position:"right",
+                 onClick: seriesLegendClick("informeCat"),
+                 labels:{ boxWidth:12, boxHeight:12,
+                   generateLabels(chart){
+                     return cats.map((c, i) => ({ text: c,
+                       fillStyle: cmap[c],
+                       strokeStyle: cssVar("--surface"),
+                       lineWidth: 2, index: i,
+                       hidden: vis ? !vis.has(c) : false }));
+                   } } },
+               tooltip:{ callbacks:{ label(ctx){
+                 const total = ctx.dataset.data.reduce((a,b) => a + b, 0) || 1;
+                 const v = ctx.parsed;
+                 return ` ${v.toLocaleString("es-CR")} servicios (${Math.round(v/total*100)}%)`;
+               } } } } } });
+  const fuera = rows.length - data.reduce((a,b) => a + b, 0);
+  $("informeNote").textContent = fuera > 0
+    ? `${fuera.toLocaleString("es-CR")} servicios con Informe vacío o con texto no reconocido no entran a la dona.`
+    : "";
 }
 
 // Sin semana aislada: línea por semanas.
@@ -2564,7 +2618,8 @@ function render(){
     otCat:    new Set(panelRows.map(r => r.otCat)),
     ot:       new Set(panelRows.map(r => r.ot).filter(Boolean)),
     cumplCat: new Set(panelRows.map(r => r.cumplCat)),
-    cumplBucket: new Set(panelRows.map(r => r.cumplBucket).filter(Boolean))
+    cumplBucket: new Set(panelRows.map(r => r.cumplBucket).filter(Boolean)),
+    informeCat: new Set(panelRows.map(r => r.informeCat))
   };
   const rows = applySeriesFilters(panelRows);   // + clics en las gráficas
 
@@ -2594,6 +2649,7 @@ function render(){
   chartHoras(rows);
   chartEquipos(rows);
   chartEstado(panelRows, rows);
+  chartInforme(rows);               // NUEVO: dona "Estado de informes"
   chartOtGen(rows);
   chartEstadoGen(rows);
   renderSinFecha(rows);
