@@ -826,7 +826,7 @@ table.detail tbody tr:hover{background:var(--accent-soft)}
         <!-- Dispersión real vs estimada -->
         <section class="panel">
           <h3>Relación real vs estimada</h3>
-          <p class="sub">Cada punto es un servicio: duración estimada (eje X) contra duración real (eje Y). Los puntos por encima de la diagonal superaron el estimado. Haga clic en un punto para aislar a los que están dentro del estimado o excedidos.</p>
+          <p class="sub">Cada punto es un servicio: duración estimada (eje X) contra duración real (eje Y). Los puntos por encima de la diagonal superaron el estimado: en verde los que quedaron dentro, en rojo los excedidos y en ámbar los justificados (con texto en la columna "Justificación"). Haga clic en un punto para aislar cualquiera de esas tres categorías.</p>
           <div class="cwrap"><canvas id="cScatter"></canvas></div>
         </section>
 
@@ -884,7 +884,7 @@ table.detail tbody tr:hover{background:var(--accent-soft)}
           <!-- Distribución de cumplimiento -->
           <section class="panel wide tall">
             <h3>Cumplimiento del tiempo estimado</h3>
-            <p class="sub">Servicios según el porcentaje del tiempo estimado que utilizaron: 100% significa que la duración real fue igual a la estimada; por debajo se terminó antes; por encima se pasó del tiempo. Haga clic en un rango para ver únicamente esos servicios en todo el tablero; clic de nuevo lo libera. El pastel resume el mismo corte en dos grupos: los que quedaron dentro del tiempo estimado (verde) y los que lo excedieron (rojo); haga clic en un segmento para aislar esa categoría.</p>
+            <p class="sub">Servicios según el porcentaje del tiempo estimado que utilizaron: 100% significa que la duración real fue igual a la estimada; por debajo se terminó antes; por encima se pasó del tiempo. Haga clic en un rango para ver únicamente esos servicios en todo el tablero; clic de nuevo lo libera. El pastel resume el mismo corte en tres grupos: dentro del tiempo estimado (verde), excedido (rojo) y justificado (ámbar): los servicios con algún texto en la columna "Justificación" del Excel se cuentan aparte — "N/A" o vacío significa sin justificación —, aunque su % de tiempo utilizado sigue contando en la barra. Haga clic en un segmento para aislar esa categoría.</p>
             <div class="duo">
               <div class="cwrap"><canvas id="cCumpl"></canvas></div>
               <div class="cwrap"><canvas id="cCumplPie"></canvas></div>
@@ -1186,7 +1186,8 @@ const COL_ALIASES = {
   informe:  ["Informe"],
   desc:     ["Descripción"],
   coment:   ["Comentarios"],
-  idserv:   ["ID servicio"]
+  idserv:   ["ID servicio"],
+  justif:   ["Justificación", "Justificacion", "Justificación del tiempo"]
 };
 
 function ingest(matrix, sheetName){
@@ -1234,6 +1235,10 @@ function ingest(matrix, sheetName){
     const descVal    = cleanNA(get("desc"));
     const comentVal  = cleanNA(get("coment"));
     const idVal      = cleanNA(get("idserv"));
+    // NUEVO: "Justificación" — texto de fuerza mayor que explica por qué un
+    // preventivo se excedió de su tiempo estimado. Con clean(): "N/A", "-" y
+    // vacío quedan "" (= sin justificación); cualquier otro texto se conserva.
+    const justifVal  = clean(get("justif"));
 
     const rec = {
       hoja: sheetName,
@@ -1252,6 +1257,7 @@ function ingest(matrix, sheetName){
       otCat:    (otVal && otVal !== "N/A") ? "Con OT" : "Sin OT",
       desc:     descVal    || "Vacío",
       idServ:   idVal,                    // clave para unificar servicios repetidos
+      justif:   justifVal || null,        // NUEVO: texto de "Justificación" (null = sin justificación)
       fecha, horas, horasMala,
       // columnas nuevas
       equipos:  equiposVal,               // Cantidad de equipos (entero o null)
@@ -1263,7 +1269,8 @@ function ingest(matrix, sheetName){
               depto: deptoVal, tecnico: tecnicoVal, zona: zonaVal, inicio: clean(get("inicio")),
               cierre: clean(get("cierre")), durEst: clean(get("durEst")),
               equipos: clean(get("equipos")),
-              informe: informeVal, ot: otVal, desc: descVal, coment: comentVal, idserv: idVal }
+              informe: informeVal, ot: otVal, desc: descVal, coment: comentVal, idserv: idVal,
+              justif: justifVal }
     };
     rec.mes  = fecha ? monthKey(fecha)  : null;
     rec.sem  = fecha ? isoWeekKey(fecha) : null;
@@ -1274,7 +1281,11 @@ function ingest(matrix, sheetName){
     // REGLA: las filas con OT = "N/A" se omiten de todo el análisis de tiempos.
     if (horas !== null && durEstVal > 0 && otVal !== "N/A"){
       rec.cumpl = horas / durEstVal * 100;
-      rec.cumplCat = rec.cumpl > 100 ? "Excedido" : "Dentro del estimado";
+      // NUEVO: con texto en "Justificación" la fila se clasifica como
+      // "Justificado" (no compite en dentro/excedido del pastel); su % de
+      // tiempo utilizado sigue contando en el histograma y en los promedios.
+      rec.cumplCat = justifVal ? "Justificado"
+                   : (rec.cumpl > 100 ? "Excedido" : "Dentro del estimado");
       rec.cumplBucket = bucketOf(rec.cumpl);
       rec.superado = rec.cumpl > 100 ? Math.round((horas - durEstVal) * 60) / 60 : 0;
     } else {
@@ -1524,7 +1535,7 @@ function rowHaystack(r){
   const parts = [
     r.ot, r.idServ, r.placa, r.estado, r.informe,
     raw.cliente, raw.dir, raw.tipo, raw.categoria, raw.depto, raw.tecnico,
-    raw.zona, raw.desc, raw.coment, raw.informe, raw.ot, raw.idserv,
+    raw.zona, raw.desc, raw.coment, raw.justif, raw.informe, raw.ot, raw.idserv,
     raw.equipos, raw.durEst, raw.inicio, raw.cierre
   ];
   if (r.fecha) parts.push(r.fecha.toISOString().slice(0,10));
@@ -2003,29 +2014,34 @@ function chartCumplHist(rows){
   const con = rows.filter(r => r.cumpl !== null).length;
   const na  = rows.filter(r => r.ot === "N/A" && r.horas !== null && r.durEst !== null).length;
   const sin = rows.length - con - na;
+  const just = rows.filter(r => r.cumpl !== null && r.cumplCat === "Justificado").length;
   const fuera = [];
   if (sin) fuera.push(`${sin.toLocaleString("es-CR")} sin hora de inicio/cierre válidas o sin duración estimada`);
   if (na)  fuera.push(`${na.toLocaleString("es-CR")} con OT "N/A" (omitidos por regla)`);
   $("cumplNote").textContent = con
     ? `${con.toLocaleString("es-CR")} servicios analizados con datos de tiempos completos` +
+      (just ? ` · ${just.toLocaleString("es-CR")} con justificación registrada ("Justificado")` : "") +
       (fuera.length ? ` · quedan fuera: ${fuera.join(" · ")}.` : ".")
     : 'Ningún servicio del filtro actual tiene hora de inicio/cierre y duración estimada válidas (o su OT está en "N/A").';
 }
 
-/* NUEVO: pastel de cumplimiento en dos grupos (dentro vs excedido).
+/* NUEVO: pastel de cumplimiento en tres grupos (dentro / excedido / justificado).
    El histograma contiguo desglosa por rangos; este pastel responde a la
-   pregunta simple: ¿cuántos servicios terminaron dentro del tiempo estimado
-   y cuántos lo excedieron? Mismas exclusiones que el histograma: filas sin
+   pregunta simple: ¿cuántos servicios terminaron dentro del tiempo estimado,
+   cuántos lo excedieron y cuántos se excedieron con justificación? Los
+   servicios con algún texto en la columna "Justificación" (distinto de
+   "N/A") forman el grupo "Justificado"; su % de tiempo utilizado sigue
+   contando en el histograma. Mismas exclusiones que el histograma: filas sin
    horas válidas o sin duración estimada no participan y las OT "N/A" se
    omiten por regla. Colores según el tema (se reconstruyen al cambiarlo). */
 function chartCumplPie(rows){
-  const cats = ["Dentro del estimado", "Excedido"];
+  const cats = ["Dentro del estimado", "Excedido", "Justificado"];
   const vis  = SERIES_VIS.cumplCat;
   const data = cats.map(c => rows.filter(r => r.cumpl !== null && r.cumplCat === c).length);
   draw("cCumplPie", { type:"pie",
     data:{ labels: cats,
       datasets:[{ data,
-        backgroundColor:[C_VERDE, C_ROJO],
+        backgroundColor:[C_VERDE, C_ROJO, C_AMBAR],
         borderColor: cssVar("--surface"), borderWidth:2 }] },
     options:{ maintainAspectRatio:false,
       onClick: isolateClick("cumplCat"),
@@ -2035,7 +2051,7 @@ function chartCumplPie(rows){
                  labels:{ boxWidth:12, boxHeight:12,
                    generateLabels(chart){
                      return cats.map((c, i) => ({ text: c,
-                       fillStyle: [C_VERDE, C_ROJO][i],
+                       fillStyle: [C_VERDE, C_ROJO, C_AMBAR][i],
                        strokeStyle: cssVar("--surface"),
                        lineWidth: 2, index: i,
                        hidden: vis ? !vis.has(c) : false }));
@@ -2189,10 +2205,11 @@ function chartDurMes(universe, rows){
       scales: baseScales(false, false, "Mes", "Horas por servicio") } });
 }
 
-// Dispersión: estimada (X) contra real (Y); verde dentro, rojo excedido.
+// Dispersión: estimada (X) contra real (Y); verde dentro, rojo excedido,
+// ámbar justificado (filas con texto en la columna "Justificación").
 // Clic en un punto aisla esa categoría de cumplimiento en todo el tablero.
 function chartScatter(rows){
-  const cats = ["Dentro del estimado", "Excedido"];
+  const cats = ["Dentro del estimado", "Excedido", "Justificado"];
   const pts = rows.filter(r => r.cumpl !== null)
     .map(r => ({ x: Math.round(r.durEst * 100) / 100, y: Math.round(r.horas * 100) / 100 }));
   const mk = cat => rows.filter(r => r.cumpl !== null && r.cumplCat === cat)
@@ -2200,7 +2217,8 @@ function chartScatter(rows){
   draw("cScatter", { type:"scatter",
     data:{ datasets:[
       { label:cats[0], data: mk(cats[0]), backgroundColor: hexA(C_VERDE,0.6), pointRadius:3.5, pointHoverRadius:5 },
-      { label:cats[1], data: mk(cats[1]), backgroundColor: hexA(C_ROJO,0.6), pointRadius:3.5, pointHoverRadius:5 }
+      { label:cats[1], data: mk(cats[1]), backgroundColor: hexA(C_ROJO,0.6), pointRadius:3.5, pointHoverRadius:5 },
+      { label:cats[2], data: mk(cats[2]), backgroundColor: hexA(C_AMBAR,0.6), pointRadius:3.5, pointHoverRadius:5 }
     ]},
     options:{ maintainAspectRatio:false,
       onClick: (e, els) => {
